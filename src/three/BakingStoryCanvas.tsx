@@ -10,6 +10,20 @@ import { getPizzaTextures } from './proceduralTextures';
 
 const END_CAP_GEOM = new THREE.SphereGeometry(0.14, 10, 8);
 
+function createGlowHaloTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createRadialGradient(128, 128, 8, 128, 128, 126);
+  grad.addColorStop(0, 'rgba(242, 160, 74, 0.42)');
+  grad.addColorStop(0.45, 'rgba(180, 56, 22, 0.16)');
+  grad.addColorStop(1, 'rgba(9, 8, 7, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
+}
+
 function createSoftParticleTexture() {
   const c = document.createElement('canvas');
   c.width = 64;
@@ -120,9 +134,11 @@ function StoryPizzaChoreography() {
   const toppingBaseGroups = useRef<(THREE.Group | null)[]>([]);
   const toppingGarnishGroups = useRef<(THREE.Group | null)[]>([]);
   const steamRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const haloMatRef = useRef<THREE.MeshBasicMaterial>(null);
 
   const slices = useMemo(() => getSliceGeometries(), []);
   const textures = useMemo(() => getPizzaTextures(), []);
+  const haloTexture = useMemo(() => createGlowHaloTexture(), []);
 
   const storyPizza = useMemo(() => {
     const base = PIZZAS[1];
@@ -170,6 +186,7 @@ function StoryPizzaChoreography() {
     const ovenEnter = smoothstep(0.35, 0.44, p);
     const bakeLevel = smoothstep(0.38, 0.54, p);
     const ovenExit = 1 - smoothstep(0.55, 0.65, p);
+    const fireVis = ovenEnter * ovenExit;
 
     const menuRecede =
       smoothstep(0.53, 0.61, p) * (1 - smoothstep(0.73, 0.81, p));
@@ -180,42 +197,56 @@ function StoryPizzaChoreography() {
     const cutterTravel = rangeProgress(p, 0.795, 0.875);
     const slicePull = smoothstep(0.85, 0.96, p);
 
-    // 1. Camera choreography across chapters
-    const camTargetX =
-      THREE.MathUtils.lerp(-0.85, 0.0, smoothstep(0.15, 0.35, p)) +
-      menuRecede * 1.4;
-    const camY =
-      3.0 +
-      smoothstep(0.15, 0.35, p) * 1.15 -
-      smoothstep(0.38, 0.52, p) * 1.15 +
-      smoothstep(0.78, 0.96, p) * 0.65;
-    const camZ =
-      5.0 -
-      smoothstep(0.15, 0.35, p) * 0.75 +
-      smoothstep(0.38, 0.52, p) * 0.65 -
-      smoothstep(0.85, 0.98, p) * 0.6;
+    // 1. S-curve Camera choreography across chapters (keeps 3D pizza clear of text)
+    const toPrep = smoothstep(0.14, 0.24, p);
+    const toOven = smoothstep(0.32, 0.43, p);
+    const toMenu = smoothstep(0.53, 0.62, p);
+    const toServe = smoothstep(0.75, 0.85, p);
 
-    const px = scrollState.pointerX * 0.25;
-    const py = scrollState.pointerY * 0.16;
+    // Hero: -1.05 (pizza right) -> Prep: +1.05 (pizza left) -> Oven: -1.05 (pizza right) -> Serve: +0.95 (pizza left)
+    const stageOffset =
+      -1.05 +
+      toPrep * 2.1 -
+      toOven * 2.1 +
+      toServe * 2.0;
+
+    const camTargetX = stageOffset + toMenu * (1 - toServe) * 0.8;
+    const lookTargetX = stageOffset * 0.72 + toMenu * (1 - toServe) * 0.9;
+
+    const camY =
+      2.95 +
+      toPrep * 1.1 -
+      toOven * 1.05 +
+      toServe * 0.55;
+    const camZ =
+      4.95 -
+      toPrep * 0.65 +
+      toOven * 0.55 -
+      smoothstep(0.85, 0.98, p) * 0.55;
+
+    const px = scrollState.pointerX * 0.22;
+    const py = scrollState.pointerY * 0.14;
 
     camera.position.lerp(new THREE.Vector3(camTargetX + px, camY + py, camZ), 0.08);
-    camera.lookAt(
-      THREE.MathUtils.lerp(-0.55, 0, smoothstep(0.14, 0.32, p)) + menuRecede * 1.5,
-      0.1,
-      0
-    );
+    camera.lookAt(lookTargetX, 0.1, 0);
+
+    // Subtle warm chiaroscuro backdrop halo intensity
+    if (haloMatRef.current) {
+      haloMatRef.current.opacity =
+        0.34 + fireVis * 0.45 + slicePull * 0.18 - menuRecede * 0.15;
+    }
 
     // 2. Whole scene positioning & rotation
     if (sceneGroupRef.current) {
-      const targetScale = 1 - menuRecede * 0.38;
+      const targetScale = 1 - menuRecede * 0.42;
       sceneGroupRef.current.scale.setScalar(targetScale);
       sceneGroupRef.current.position.set(
-        menuRecede * -2.6 - slicePull * 0.72,
-        menuRecede * -0.9,
-        menuRecede * -1.8
+        menuRecede * -2.8,
+        menuRecede * -1.0,
+        menuRecede * -2.0
       );
       sceneGroupRef.current.rotation.y =
-        Math.sin(t * 0.25) * 0.06 + p * 1.65 - slicePull * 2.52;
+        Math.sin(t * 0.25) * 0.06 + p * 1.65 - slicePull * 2.35;
     }
 
     // 3. Stage 1 Dough Ball (0% -> 17%)
@@ -252,7 +283,6 @@ function StoryPizzaChoreography() {
     }
 
     // 7. Wood-Fired Oven Arch & Flickering Firelight (Stage 3)
-    const fireVis = ovenEnter * ovenExit;
     if (ovenGroupRef.current) {
       ovenGroupRef.current.visible = fireVis > 0.02;
       ovenGroupRef.current.position.z = -3.1 + (1 - fireVis) * -2.2;
@@ -396,6 +426,18 @@ function StoryPizzaChoreography() {
       />
 
       <group ref={sceneGroupRef}>
+        {/* Warm Atmospheric Chiaroscuro Halo Behind Pizza */}
+        <mesh position={[0, -0.15, -3.5]} rotation={[-0.35, 0, 0]}>
+          <planeGeometry args={[12, 12]} />
+          <meshBasicMaterial
+            ref={haloMatRef}
+            map={haloTexture}
+            transparent
+            opacity={0.36}
+            depthWrite={false}
+          />
+        </mesh>
+
         {/* Dark Marble Prep Bench (Stages 1 & 2) */}
         <mesh ref={benchRef} position={[0, -0.06, 0]} receiveShadow>
           <cylinderGeometry args={[3.35, 3.45, 0.1, 64]} />

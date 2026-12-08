@@ -103,15 +103,16 @@ export function Real3DMenuSection({ onAddToCart }: Real3DMenuSectionProps) {
       {/* Minimalist Section Heading */}
       <div className="mb-12 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <span className="font-mono-label text-[11px] tracking-[0.26em] text-[#e09f5a] uppercase">
-            04 — Real 3D Menu
+          <span className="font-mono-label text-[10px] tracking-[0.3em] text-[#e09f5a] uppercase">
+            Real 3D Menu · 04
           </span>
-          <h2 className="font-display mt-2 text-4xl font-semibold tracking-tight text-[#f4efe8] sm:text-5xl">
-            Wood-Fired Collection
+          <h2 className="font-display mt-3 text-4xl font-medium tracking-tight text-[#f4efe8] sm:text-5xl">
+            The Wood-Fired{' '}
+            <span className="italic font-normal text-[#e09f5a]">Collection</span>
           </h2>
         </div>
-        <p className="max-w-sm text-sm text-[#9a9086]">
-          Drag 360° to inspect every pie in real 3D, pull a slice, or separate layers.
+        <p className="max-w-xs text-sm text-[#9a9086]">
+          Orbit 360° in real 3D, pull a warm slice, or separate every layer.
         </p>
       </div>
 
@@ -196,6 +197,13 @@ export function Real3DMenuSection({ onAddToCart }: Real3DMenuSectionProps) {
 
             {/* Live WebGL 3D Canvas */}
             <div className="relative h-[430px] w-full sm:h-[510px] lg:h-[550px]">
+              <div
+                className="pointer-events-none absolute inset-0 opacity-60"
+                style={{
+                  background:
+                    'radial-gradient(circle at 50% 52%, rgba(224,159,90,0.12) 0%, rgba(9,8,7,0) 65%)',
+                }}
+              />
               <MenuPizzaCanvas
                 pizza={selectedPizza}
                 crust={selectedCrust}
